@@ -1,0 +1,5 @@
+Django==5.2.20
+numpy>=2.0
+# 可选：使用 MySQL 时安装其一（默认 SQLite 无需）
+# mysqlclient
+# PyMySQL

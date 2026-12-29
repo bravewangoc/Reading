@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% load static reading_tags %}
+{% block title %}数据分析{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h2>阅读行为数据分析</h2>
+  <small>数据来源：细粒度阅读行为事件（浏览/点击/收藏/评分/阅读时长/完成度）</small>
+</div>
+
+<div class="dash-grid">
+  <div class="stat-card"><div class="k">在架图书</div><div class="v">{{ overview.books }}</div></div>
+  <div class="stat-card"><div class="k">注册读者</div><div class="v">{{ overview.readers }}</div></div>
+  <div class="stat-card"><div class="k">行为事件</div><div class="v">{{ overview.events }}</div></div>
+  <div class="stat-card"><div class="k">阅读总时长</div><div class="v">{{ overview.total_minutes }}<span class="u">分钟</span></div></div>
+  <div class="stat-card"><div class="k">平均完成度</div><div class="v">{{ overview.avg_progress }}<span class="u">%</span></div></div>
+  <div class="stat-card"><div class="k">完成率</div><div class="v">{{ overview.completion_rate }}<span class="u">%</span></div></div>
+  <div class="stat-card"><div class="k">收藏 / 评分</div><div class="v">{{ overview.favorites }}<span class="u">/ {{ overview.ratings }}</span></div></div>
+  <div class="stat-card"><div class="k">近 7 天行为</div><div class="v">{{ overview.week_events }}</div></div>
+</div>
+
+<div class="chart-grid">
+  <div class="chart-card"><h3>分类阅读时长分布</h3><div class="chart" id="chart-category"></div></div>
+  <div class="chart-card"><h3>近 30 天阅读行为趋势</h3><div class="chart" id="chart-trend"></div></div>
+  <div class="chart-card"><h3>阅读时段分布（24 小时）</h3><div class="chart" id="chart-hourly"></div></div>
+  <div class="chart-card"><h3>阅读完成度分布</h3><div class="chart" id="chart-completion"></div></div>
+  <div class="chart-card"><h3>读者分群（K-Means 聚类）</h3><div class="chart" id="chart-cluster"></div></div>
+  <div class="chart-card"><h3>热门标签（图书数）</h3><div class="chart" id="chart-tags"></div></div>
+</div>
+
+<section class="section">
+  <div class="section-head"><h2>读者分群画像</h2><small>基于阅读时长、会话数、完成度、类目广度、收藏与行为事件数聚类</small></div>
+  <div class="panel">
+    <table class="table">
+      <thead><tr><th>群体</th><th>人数</th><th>阅读时长(s)</th><th>会话数</th><th>平均完成度</th><th>涉猎类目</th><th>收藏数</th><th>示例读者</th></tr></thead>
+      <tbody>
+      {% for c in clusters.clusters %}
+        <tr>
+          <td><strong>{{ c.name }}</strong><div style="color:var(--muted);font-size:12px;">{{ c.desc }}</div></td>
+          <td>{{ c.size }}</td>
+          <td>{{ c.means.seconds }}</td>
+          <td>{{ c.means.sessions }}</td>
+          <td>{{ c.means.avg_progress }}%</td>
+          <td>{{ c.means.categories }}</td>
+          <td>{{ c.means.favorites }}</td>
+          <td style="color:var(--muted);font-size:12px;">{{ c.members|join:"、" }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head"><h2>推荐效果离线评测</h2><small>留一法：每个用户最后一次交互作为测试集，K=10</small></div>
+  {% if metrics.results %}
+  <div class="panel">
+    <table class="table">
+      <thead><tr><th>算法</th><th>Precision@10</th><th>Recall@10</th><th>覆盖率</th></tr></thead>
+      <tbody>
+      {% for r in metrics.results %}
+        <tr>
+          <td>{{ r.algorithm }}</td>
+          <td>{{ r.precision|floatformat:4 }}</td>
+          <td>{{ r.recall|floatformat:4 }}</td>
+          <td>{{ r.coverage|floatformat:4 }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% if metrics.users %}<p style="color:var(--muted);font-size:12.5px;margin:10px 0 0;">评测用户数：{{ metrics.users }}；评测时间：{{ metrics.generated_at }}</p>{% endif %}
+  </div>
+  {% else %}
+  <div class="panel empty"><strong>尚未生成评测结果</strong>运行 <code>python manage.py evaluate_recommend</code> 后刷新本页。</div>
+  {% endif %}
+</section>
+
+<section class="section">
+  <div class="section-head"><h2>热门图书 TOP 10</h2></div>
+  <div class="panel">
+    <table class="table">
+      <thead><tr><th>#</th><th>书名</th><th>分类</th><th>读过</th><th>读完</th><th>收藏</th><th>评分</th></tr></thead>
+      <tbody>
+      {% for b in top_books %}
+        <tr><td>{{ forloop.counter }}</td><td>{{ b.title }}</td><td>{{ b.category }}</td><td>{{ b.reads }}</td><td>{{ b.finishes }}</td><td>{{ b.favorites }}</td><td>★ {{ b.rating|floatformat:1 }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+{{ overview|json_script:"overview-data" }}
+{{ categories|json_script:"cat-data" }}
+{{ trend|json_script:"trend-data" }}
+{{ hourly|json_script:"hourly-data" }}
+{{ completion|json_script:"completion-data" }}
+{{ clusters|json_script:"cluster-data" }}
+{{ tags|json_script:"tags-data" }}
+<script src="{% static 'vendor/echarts.min.js' %}"></script>
+<script>
+(function(){
+  const overview = JSON.parse(document.getElementById('overview-data').textContent);
+  const categories = JSON.parse(document.getElementById('cat-data').textContent);
+  const trend = JSON.parse(document.getElementById('trend-data').textContent);
+  const hourly = JSON.parse(document.getElementById('hourly-data').textContent);
+  const completion = JSON.parse(document.getElementById('completion-data').textContent);
+  const cluster = JSON.parse(document.getElementById('cluster-data').textContent);
+  const tags = JSON.parse(document.getElementById('tags-data').textContent);
+  const palette = ['#1f6b4f','#c07a2c','#3d5182','#7d4a67','#4b6d4a','#2e6b78','#6b4f9a','#9a5a3d','#4c6475','#a06a2f'];
+
+  const fmt = (chart, opt) => { const c = echarts.init(document.getElementById(chart)); c.setOption(opt); return c; };
+  const grid = {left: 46, right: 24, top: 34, bottom: 34};
+
+  fmt('chart-category', {
+    color: palette,
+    tooltip: {trigger: 'item'},
+    legend: {bottom: 0, type: 'scroll', textStyle: {fontSize: 12}},
+    series: [{
+      type: 'pie', radius: ['38%', '66%'], center: ['50%', '46%'],
+      label: {formatter: '{b}\n{d}%', fontSize: 12},
+      data: categories.map(c => ({name: c.name, value: c.minutes > 0 ? c.minutes : c.books}))
+    }]
+  });
+
+  fmt('chart-trend', {
+    color: palette,
+    tooltip: {trigger: 'axis'},
+    legend: {top: 0, textStyle: {fontSize: 12}},
+    grid,
+    xAxis: {type: 'category', data: trend.labels, axisLabel: {fontSize: 11}},
+    yAxis: {type: 'value'},
+    series: [
+      {name: '浏览', type: 'line', smooth: true, data: trend.views, symbolSize: 4},
+      {name: '阅读', type: 'line', smooth: true, data: trend.reads, symbolSize: 4},
+      {name: '读完', type: 'line', smooth: true, data: trend.finishes, symbolSize: 4}
+    ]
+  });
+
+  fmt('chart-hourly', {
+    color: palette,
+    tooltip: {trigger: 'axis'},
+    grid,
+    xAxis: {type: 'category', data: hourly.labels, axisLabel: {fontSize: 10}},
+    yAxis: {type: 'value'},
+    series: [{name: '阅读会话数', type: 'bar', data: hourly.sessions, barMaxWidth: 16, itemStyle: {borderRadius: [4,4,0,0]}}]
+  });
+
+  fmt('chart-completion', {
+    color: palette,
+    tooltip: {trigger: 'axis'},
+    grid,
+    xAxis: {type: 'category', data: completion.map(c => c.name)},
+    yAxis: {type: 'value'},
+    series: [{name: '会话数', type: 'bar', data: completion.map(c => c.value), barMaxWidth: 46, itemStyle: {borderRadius: [5,5,0,0]}}]
+  });
+
+  const clusterNames = {};
+  (cluster.clusters || []).forEach(c => { clusterNames[c.id] = c.name; });
+  const series = (cluster.clusters || []).map((c, i) => ({
+    name: c.name,
+    type: 'scatter',
+    symbolSize: 9,
+    itemStyle: {color: palette[i % palette.length], opacity: 0.8},
+    data: (cluster.features || []).filter(f => f.cluster_id === c.id).map(f => ({value: [f.avg_progress, Math.round(f.seconds / 60), f.events]}))
+  }));
+  fmt('chart-cluster', {
+    tooltip: {trigger: 'item', formatter: p => p.seriesName + '<br>平均完成度 ' + p.value[0] + '%<br>阅读 ' + p.value[1] + ' 分钟'},
+    legend: {top: 0, textStyle: {fontSize: 12}},
+    grid: {left: 50, right: 24, top: 40, bottom: 40},
+    xAxis: {name: '完成度%', type: 'value'},
+    yAxis: {name: '分钟', type: 'value'},
+    series
+  });
+
+  fmt('chart-tags', {
+    color: palette,
+    tooltip: {trigger: 'axis'},
+    grid: {left: 90, right: 24, top: 10, bottom: 20},
+    xAxis: {type: 'value'},
+    yAxis: {type: 'category', data: tags.slice(0, 14).map(t => t.name).reverse(), axisLabel: {fontSize: 11}},
+    series: [{type: 'bar', data: tags.slice(0, 14).map(t => t.value).reverse(), barMaxWidth: 14, itemStyle: {borderRadius: [0,4,4,0]}}]
+  });
+})();
+</script>
+{% endblock %}

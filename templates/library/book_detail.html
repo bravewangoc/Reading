@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load reading_tags %}
+{% block title %}{{ book.title }}{% endblock %}
+{% block content %}
+<div class="detail-layout">
+  <div>
+    <div class="detail-cover">
+      <div class="cover cat-{{ book.category_id|cat_color }}">
+        <span class="c-cat">{{ book.category.name }}</span>
+        <span class="c-title">{{ book.title }}</span>
+        <span class="c-author">{{ book.author }}</span>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px;">
+      <h3>阅读数据</h3>
+      <div class="detail-stats" style="border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div><strong>{{ book.read_count }}</strong>读过</div>
+        <div><strong>{{ book.finish_count }}</strong>读完</div>
+        <div><strong>{{ book.favorite_count }}</strong>收藏</div>
+        <div><strong>{{ book.view_count }}</strong>浏览</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="detail-main">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+      <span class="badge">{{ book.category.name }}</span>
+      {% for t in book.tags.all %}<a class="badge badge-amber" href="{% url 'library:book_list' %}?tag={{ t.slug }}">#{{ t.name }}</a>{% endfor %}
+    </div>
+    <h1>{{ book.title }}</h1>
+    <div class="detail-meta">
+      {{ book.author }}{% if book.publisher %} · {{ book.publisher }}{% endif %}{% if book.publish_year %} · {{ book.publish_year }} 年{% endif %}{% if book.pages %} · {{ book.pages }} 页{% endif %}
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="rate" style="font-size:18px;">★ {{ book.rating_avg|floatformat:1 }}</span>
+      <span style="color:var(--muted);font-size:13px;">{{ book.rating_count }} 人评分</span>
+    </div>
+
+    <div class="detail-actions">
+      <a class="btn btn-primary" href="{% url 'library:read_book' book.id %}">开始阅读</a>
+      {% if user.is_authenticated %}
+        <form method="post" action="{% url 'library:toggle_favorite' book.id %}">
+          {% csrf_token %}
+          <button class="btn {% if is_favorite %}btn-danger{% else %}btn-ghost{% endif %}" type="submit">
+            {% if is_favorite %}★ 已收藏 · 取消{% else %}☆ 收藏到书架{% endif %}
+          </button>
+        </form>
+        <form class="rating-form" method="post" action="{% url 'library:rate_book' book.id %}">
+          {% csrf_token %}
+          <span style="font-size:13px;color:var(--muted);">我的评分：</span>
+          <span class="stars" data-current="{{ my_rating }}">
+            {% for i in "12345" %}
+              <button type="button" class="star-btn {% if my_rating >= forloop.counter %}lit{% endif %}" data-v="{{ forloop.counter }}">★</button>
+            {% endfor %}
+          </span>
+          <input type="hidden" name="score" value="{{ my_rating|default:5 }}">
+          <button class="btn btn-sm btn-amber" type="submit">提交评分</button>
+        </form>
+      {% else %}
+        <a class="btn btn-ghost" href="{% url 'accounts:login' %}?next={{ request.path }}">登录后可收藏 / 评分</a>
+      {% endif %}
+    </div>
+
+    <div class="section" style="margin:18px 0 8px;">
+      <div class="section-head" style="margin-bottom:8px;"><h2>内容简介</h2></div>
+      <div class="desc">{{ book.description }}</div>
+    </div>
+
+    <div class="section" style="margin:22px 0 0;">
+      <div class="section-head" style="margin-bottom:8px;"><h2>章节</h2><small>共 {{ chapters|length }} 章</small></div>
+      {% if chapters %}
+      <div class="chapter-list">
+        {% for ch in chapters %}
+          <a href="{% url 'library:read_book' book.id %}?chapter={{ ch.order }}"><span>第{{ ch.order }}章 · {{ ch.title }}</span><span style="color:var(--muted);font-size:12px;">{{ ch.word_count }} 字</span></a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="panel empty" style="padding:20px;">该书暂未上传章节内容。</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if similar %}
+<section class="section">
+  <div class="section-head"><h2>读过这本书的人也读了</h2><small>内容相似度 + 协同过滤</small></div>
+  <div class="book-grid">
+    {% for item in similar %}{% include "partials/_book_card.html" with b=item.book reason=item.reason %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if recommendations %}
+<section class="section">
+  <div class="section-head"><h2>你可能还喜欢</h2><a href="{% url 'library:recommendations' %}">全部推荐 →</a></div>
+  <div class="book-grid">
+    {% for item in recommendations %}{% include "partials/_book_card.html" with b=item.book reason=item.reason %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const stars = document.querySelector('.stars');
+  if (!stars) return;
+  const btns = [...stars.querySelectorAll('.star-btn')];
+  const input = document.querySelector('input[name=score]');
+  let cur = parseInt(stars.dataset.current || '0', 10);
+  btns.forEach(b => {
+    b.addEventListener('click', () => {
+      cur = parseInt(b.dataset.v, 10);
+      input.value = cur;
+      btns.forEach(x => x.classList.toggle('lit', parseInt(x.dataset.v, 10) <= cur));
+    });
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,104 @@
+{
+  "generated_at": "2026-12-28 21:37",
+  "k": 10,
+  "users": 156,
+  "books": 102,
+  "results": [
+    {
+      "algorithm": "热门 Popularity",
+      "weights": {
+        "cf": 0.0,
+        "content": 0.0,
+        "popular": 1.0
+      },
+      "precision": 0.0167,
+      "recall": 0.1667,
+      "coverage": 0.1373,
+      "hits": 26
+    },
+    {
+      "algorithm": "内容 Content",
+      "weights": {
+        "cf": 0.0,
+        "content": 1.0,
+        "popular": 0.0
+      },
+      "precision": 0.0609,
+      "recall": 0.609,
+      "coverage": 1.0,
+      "hits": 95
+    },
+    {
+      "algorithm": "物品协同过滤 ItemCF",
+      "weights": {
+        "cf": 1.0,
+        "content": 0.0,
+        "popular": 0.0
+      },
+      "precision": 0.0397,
+      "recall": 0.3974,
+      "coverage": 0.9412,
+      "hits": 62
+    },
+    {
+      "algorithm": "混合 Hybrid(0.5/0.3/0.2)",
+      "weights": {
+        "cf": 0.5,
+        "content": 0.3,
+        "popular": 0.2
+      },
+      "precision": 0.0532,
+      "recall": 0.5321,
+      "coverage": 0.9706,
+      "hits": 83
+    },
+    {
+      "algorithm": "混合 Hybrid(0.7/0.2/0.1)",
+      "weights": {
+        "cf": 0.7,
+        "content": 0.2,
+        "popular": 0.1
+      },
+      "precision": 0.0538,
+      "recall": 0.5385,
+      "coverage": 0.9706,
+      "hits": 84
+    },
+    {
+      "algorithm": "混合 Hybrid(0.4/0.4/0.2)",
+      "weights": {
+        "cf": 0.4,
+        "content": 0.4,
+        "popular": 0.2
+      },
+      "precision": 0.0545,
+      "recall": 0.5449,
+      "coverage": 1.0,
+      "hits": 85
+    },
+    {
+      "algorithm": "混合 Hybrid(0.3/0.5/0.2)",
+      "weights": {
+        "cf": 0.3,
+        "content": 0.5,
+        "popular": 0.2
+      },
+      "precision": 0.0564,
+      "recall": 0.5641,
+      "coverage": 1.0,
+      "hits": 88
+    },
+    {
+      "algorithm": "混合 Hybrid(0.2/0.6/0.2)",
+      "weights": {
+        "cf": 0.2,
+        "content": 0.6,
+        "popular": 0.2
+      },
+      "precision": 0.059,
+      "recall": 0.5897,
+      "coverage": 1.0,
+      "hits": 92
+    }
+  ]
+}

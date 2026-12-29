@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}为我推荐{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h2>为我推荐</h2>
+  <small>协同过滤 20% · 内容画像 60% · 热门度 20%（冷启动自动切换为偏好分类 + 热门）</small>
+</div>
+{% if items %}
+<div class="book-grid">
+  {% for item in items %}
+    {% include "partials/_book_card.html" with b=item.book reason=item.reason %}
+  {% endfor %}
+</div>
+<div class="panel" style="margin-top:22px;">
+  <h3>推荐依据说明</h3>
+  <p style="color:var(--muted);margin:0;font-size:13.5px;">
+    推荐结果由三部分组成：基于物品的协同过滤分（CF）、基于阅读行为画像的内容匹配分（Content）、以及全站热度分（Popular），
+    按权重加权后排序；卡片上的标签显示该结果的主导推荐理由。新用户没有行为数据时，使用注册时选择的偏好分类与热度进行冷启动推荐。
+  </p>
+</div>
+{% else %}
+<div class="panel empty"><strong>暂时没有可推荐的图书</strong>先去<a href="{% url 'library:book_list' %}">图书库</a>浏览、收藏或评分几本书，系统会逐步学习你的阅读偏好。</div>
+{% endif %}
+{% endblock %}

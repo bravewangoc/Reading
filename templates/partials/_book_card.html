@@ -1,0 +1,17 @@
+{% load reading_tags %}
+<a class="book-card" href="{% url 'library:book_open' b.id %}{% if reason %}?src=rec{% else %}?src=list{% endif %}">
+  <div class="cover cat-{{ b.category_id|cat_color }}">
+    <span class="c-cat">{{ b.category.name }}</span>
+    <span class="c-title">{{ b.title }}</span>
+    <span class="c-author">{{ b.author }}</span>
+  </div>
+  <div class="book-info">
+    <span class="t">{{ b.title }}</span>
+    <span class="a">{{ b.author }}</span>
+    {% if reason %}<span class="reason">{{ reason }}</span>{% endif %}
+    <span class="m">
+      <span class="rate">★ {{ b.rating_avg|floatformat:1 }}</span>
+      <span>{{ b.read_count }} 人读过</span>
+    </span>
+  </div>
+</a>

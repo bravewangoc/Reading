@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% load reading_tags %}
+{% block title %}阅读 · {{ book.title }}{% endblock %}
+{% block content %}
+<div class="reader">
+  <div class="reader-head">
+    <div>
+      <a href="{% url 'library:book_detail' book.id %}" style="font-size:13.5px;">← 返回《{{ book.title }}》</a>
+      <h2 style="margin-top:6px;">{{ book.title }}</h2>
+      <div class="progress-meta" style="margin-top:6px;"><span>{{ book.author }} · {{ book.category.name }}</span><span id="reading-time">本节阅读 0 秒</span></div>
+    </div>
+    <div class="reader-tools">
+      {% if next_chapter %}
+        <a class="btn btn-sm btn-primary" href="{% url 'library:read_book' book.id %}?chapter={{ next_chapter.order }}">下一章 →</a>
+      {% endif %}
+      {% if user.is_authenticated %}
+        <button class="btn btn-sm btn-ghost" id="finish-btn">标记为读完</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="progress-bar"><i id="bar" style="width: {{ progress_pct|default:0 }}%"></i></div>
+  <div class="progress-meta" style="margin-bottom:18px;">
+    <span>第 {{ chapter.order }} / {{ total_chapters }} 章</span>
+    <span id="pct-text">阅读进度 {{ progress_pct|default:0 }}%</span>
+  </div>
+
+  <div class="reader-paper" id="reader-paper" data-book="{{ book.id }}" data-chapter="{{ chapter.order }}" data-total="{{ total_chapters }}">
+    <h1>{{ chapter.title }}</h1>
+    {% for para in chapter.content.splitlines %}{% if para.strip %}<p>{{ para }}</p>{% endif %}{% endfor %}
+  </div>
+
+  <div class="reader-nav">
+    {% if prev_chapter %}
+      <a class="btn btn-ghost" href="{% url 'library:read_book' book.id %}?chapter={{ prev_chapter.order }}">← 上一章</a>
+    {% else %}<span></span>{% endif %}
+    {% if next_chapter %}
+      <a class="btn btn-primary" href="{% url 'library:read_book' book.id %}?chapter={{ next_chapter.order }}">下一章：{{ next_chapter.title }} →</a>
+    {% else %}
+      <span class="badge">已到最后一章</span>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  const paper = document.getElementById('reader-paper');
+  const bookId = paper.dataset.book;
+  const chapterOrder = parseInt(paper.dataset.chapter, 10);
+  const totalChapters = parseInt(paper.dataset.total, 10);
+  const bar = document.getElementById('bar');
+  const pctText = document.getElementById('pct-text');
+  const timeEl = document.getElementById('reading-time');
+  const isAuth = {{ user.is_authenticated|yesno:"true,false" }};
+  let seconds = 0;
+  let started = Date.now();
+  let lastVisible = !document.hidden;
+  let finished = false;
+
+  function overallProgress(){
+    const doc = paper;
+    const scrolled = (doc.scrollHeight - window.innerHeight) > 0
+      ? Math.min(1, Math.max(0, window.scrollY / (doc.scrollHeight - window.innerHeight)))
+      : 1;
+    // 页面整体滚动代理：scrollY + 视口底部 / 文档总高
+    const rect = doc.getBoundingClientRect();
+    const viewportBottom = window.innerHeight;
+    const visible = Math.min(doc.scrollHeight, Math.max(0, viewportBottom - rect.top));
+    const chapterRatio = Math.min(1, visible / Math.max(1, doc.scrollHeight));
+    return ((chapterOrder - 1) + chapterRatio) / totalChapters * 100;
+  }
+
+  function updateUI(){
+    const p = overallProgress();
+    const v = Math.round(p);
+    if (bar) bar.style.width = v + '%';
+    if (pctText) pctText.textContent = '阅读进度 ' + v + '%';
+    if (timeEl) timeEl.textContent = '本节阅读 ' + seconds + ' 秒';
+  }
+
+  function flush(forceFinish){
+    if (!isAuth) return;
+    const payload = {
+      book_id: bookId,
+      progress: overallProgress(),
+      duration_seconds: seconds,
+      finished: !!forceFinish
+    };
+    seconds = 0;  // 避免重复累计
+    fetch("{% url 'behavior:api_reading_progress' %}", {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken')},
+      body: JSON.stringify(payload),
+      keepalive: true
+    }).catch(()=>{});
+    if (forceFinish) finished = true;
+  }
+
+  function getCookie(name){
+    const m = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([.*+?^${}()|[\]\\])/g, '\\$1') + '=([^;]*)'));
+    return m ? decodeURIComponent(m[1]) : '';
+  }
+
+  window.addEventListener('scroll', () => { updateUI(); }, {passive: true});
+  window.addEventListener('load', updateUI);
+  setInterval(() => { if (lastVisible) seconds += 1; timeEl && (timeEl.textContent = '本节阅读 ' + seconds + ' 秒'); }, 1000);
+  setInterval(() => { if (seconds > 0) flush(false); }, 15000);
+  document.addEventListener('visibilitychange', () => {
+    lastVisible = !document.hidden;
+    if (document.hidden && seconds > 0) flush(false);
+  });
+  window.addEventListener('beforeunload', () => { if (seconds > 0) flush(false); });
+  const finishBtn = document.getElementById('finish-btn');
+  if (finishBtn) finishBtn.addEventListener('click', () => { flush(true); finishBtn.textContent = '已标记读完'; finishBtn.disabled = true; });
+})();
+</script>
+{% endblock %}

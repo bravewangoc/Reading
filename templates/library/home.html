@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load reading_tags %}
+{% block title %}首页{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>全民阅读，好书遇见对的人</h1>
+  <p>把阅读行为变成可理解的画像，用协同过滤、内容特征与行为画像的轻量混合推荐，为每一位读者找到下一本好书。</p>
+  <div class="hero-stats">
+    <div class="hero-stat"><strong>{{ stats.books }}</strong><span>在架图书</span></div>
+    <div class="hero-stat"><strong>{{ stats.categories }}</strong><span>阅读分类</span></div>
+    <div class="hero-stat"><strong>{{ stats.readers }}</strong><span>注册读者</span></div>
+    <div class="hero-stat"><strong>{{ stats.events }}</strong><span>行为记录</span></div>
+  </div>
+  <form class="hero-search" action="{% url 'library:book_list' %}" method="get">
+    <input type="text" name="q" placeholder="搜索书名、作者或主题，如「历史」「心理学」">
+    <button type="submit">找书</button>
+  </form>
+</section>
+
+{% if user.is_authenticated and recommendations %}
+<section class="section">
+  <div class="section-head">
+    <h2>为你推荐</h2>
+    <a href="{% url 'library:recommendations' %}">查看全部推荐 →</a>
+  </div>
+  <div class="book-grid">
+    {% for item in recommendations %}
+      {% include "partials/_book_card.html" with b=item.book reason=item.reason %}
+    {% endfor %}
+  </div>
+</section>
+{% elif not user.is_authenticated %}
+<section class="section">
+  <div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+    <div>
+      <h3>登录后获取个性化推荐</h3>
+      <p style="color:var(--muted);margin:0;">系统会根据你的浏览、收藏、评分与阅读进度生成专属书单。</p>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a class="btn btn-primary" href="{% url 'accounts:login' %}">登录</a>
+      <a class="btn btn-ghost" href="{% url 'accounts:register' %}">注册读者</a>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if continue_reading %}
+<section class="section">
+  <div class="section-head"><h2>继续阅读</h2></div>
+  <div class="panel" style="display:grid;gap:12px;">
+    {% for s in continue_reading %}
+    <div style="display:flex;align-items:center;gap:14px;">
+      <div style="flex:1;min-width:0;">
+        <a href="{% url 'library:read_book' s.book.id %}" style="font-weight:600;">{{ s.book.title }}</a>
+        <div class="progress-bar" style="margin:7px 0 4px;"><i style="width:{{ s.progress|pct }}%"></i></div>
+        <div class="progress-meta"><span>{{ s.book.author }}</span><span>已读 {{ s.progress|pct }}% · {{ s.duration_seconds|minutes }} 分钟</span></div>
+      </div>
+      <a class="btn btn-sm btn-primary" href="{% url 'library:read_book' s.book.id %}">继续读</a>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="section-head">
+    <h2>阅读分类</h2>
+    <a href="{% url 'library:book_list' %}">全部图书 →</a>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    {% for c in categories %}
+      <a class="chip" href="{% url 'library:book_list' %}?category={{ c.slug }}">{{ c.name }} <span style="color:var(--muted);margin-left:4px;font-size:12px;">{{ c.books.count }}</span></a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>全站热门</h2>
+    <small>按收藏、读完与阅读人数综合排序</small>
+  </div>
+  <div class="book-grid">
+    {% for b in popular %}
+      {% include "partials/_book_card.html" with b=b %}
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

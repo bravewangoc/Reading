@@ -1,0 +1,67 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}全民阅读{% endblock %} · 阅读推荐与行为分析系统</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="{% url 'library:home' %}">
+      <span class="brand-mark">阅</span>
+      <span class="brand-text">
+        <strong>全民阅读</strong>
+        <small>资源推荐 · 阅读行为分析</small>
+      </span>
+    </a>
+    <nav class="nav">
+      <a class="{% if active == 'home' %}on{% endif %}" href="{% url 'library:home' %}">首页</a>
+      <a class="{% if active == 'books' %}on{% endif %}" href="{% url 'library:book_list' %}">图书库</a>
+      {% if user.is_authenticated %}
+        <a class="{% if active == 'recommend' %}on{% endif %}" href="{% url 'library:recommendations' %}">为我推荐</a>
+        <a class="{% if active == 'shelf' %}on{% endif %}" href="{% url 'library:shelf' %}">我的书架</a>
+      {% endif %}
+      {% if user.is_staff %}
+        <a class="{% if active == 'dashboard' %}on{% endif %}" href="{% url 'analytics:dashboard' %}">数据分析</a>
+      {% endif %}
+    </nav>
+    <div class="user-area">
+      {% if user.is_authenticated %}
+        <a class="user-chip" href="{% url 'accounts:profile' %}">
+          <span class="avatar">{{ user.display_name|slice:":1" }}</span>
+          <span>{{ user.display_name }}</span>
+        </a>
+        <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
+          {% csrf_token %}
+          <button type="submit" class="link-btn">退出</button>
+        </form>
+      {% else %}
+        <a class="btn btn-ghost" href="{% url 'accounts:login' %}">登录</a>
+        <a class="btn btn-primary" href="{% url 'accounts:register' %}">注册</a>
+      {% endif %}
+    </div>
+  </div>
+</header>
+
+{% if messages %}
+  <div class="flash-wrap">
+    {% for m in messages %}<div class="flash flash-{{ m.tags }}">{{ m }}</div>{% endfor %}
+  </div>
+{% endif %}
+
+<main class="page">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <span>赣南师范大学 · 本科毕业论文（设计）</span>
+    <span>基于 Django 的全民阅读资源推荐与阅读行为分析系统</span>
+  </div>
+</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

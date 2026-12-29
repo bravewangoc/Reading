@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% load reading_tags %}
+{% block title %}图书库{% endblock %}
+{% block content %}
+<div class="filter-bar">
+  <form class="search-row" method="get">
+    <input type="text" name="q" value="{{ q }}" placeholder="搜索书名 / 作者 / 标签 / 简介">
+    {% if category %}<input type="hidden" name="category" value="{{ category.slug }}">{% endif %}
+    {% if tag %}<input type="hidden" name="tag" value="{{ tag.slug }}">{% endif %}
+    <select name="sort">
+      <option value="popular" {% if sort == 'popular' %}selected{% endif %}>最受欢迎</option>
+      <option value="rating" {% if sort == 'rating' %}selected{% endif %}>评分最高</option>
+      <option value="new" {% if sort == 'new' %}selected{% endif %}>出版年新</option>
+      <option value="title" {% if sort == 'title' %}selected{% endif %}>书名排序</option>
+    </select>
+    <button class="btn btn-primary" type="submit">搜索</button>
+    {% if q or category or tag %}<a class="btn btn-ghost" href="{% url 'library:book_list' %}">清空条件</a>{% endif %}
+  </form>
+  <div class="filter-row">
+    <label>分类</label>
+    <a class="chip {% if not category %}on{% endif %}" href="{% url 'library:book_list' %}">全部</a>
+    {% for c in categories %}
+      <a class="chip {% if category and category.id == c.id %}on{% endif %}" href="{% url 'library:book_list' %}?category={{ c.slug }}{% if q %}&q={{ q }}{% endif %}">{{ c.name }}</a>
+    {% endfor %}
+  </div>
+  <div class="filter-row">
+    <label>标签</label>
+    {% for t in tags %}
+      <a class="chip {% if tag and tag.id == t.id %}on{% endif %}" href="{% url 'library:book_list' %}?tag={{ t.slug }}{% if q %}&q={{ q }}{% endif %}">#{{ t.name }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="section-head">
+  <h2>{% if q %}“{{ q }}” 的搜索结果{% elif category %}{{ category.name }}{% elif tag %}#{{ tag.name }}{% else %}全部图书{% endif %}</h2>
+  <small>共 {{ page.paginator.count }} 本</small>
+</div>
+
+{% if page.object_list %}
+<div class="book-grid">
+  {% for b in page.object_list %}
+    {% include "partials/_book_card.html" with b=b %}
+  {% endfor %}
+</div>
+{% if page.has_other_pages %}
+<div class="pagination">
+  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}{% if q %}&q={{ q }}{% endif %}{% if category %}&category={{ category.slug }}{% endif %}{% if tag %}&tag={{ tag.slug }}{% endif %}&sort={{ sort }}">上一页</a>{% else %}<span class="disabled">上一页</span>{% endif %}
+  <span class="cur">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a href="?page={{ page.next_page_number }}{% if q %}&q={{ q }}{% endif %}{% if category %}&category={{ category.slug }}{% endif %}{% if tag %}&tag={{ tag.slug }}{% endif %}&sort={{ sort }}">下一页</a>{% else %}<span class="disabled">下一页</span>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="panel empty"><strong>没有找到匹配的图书</strong>换个关键词，或<a href="{% url 'library:book_list' %}">查看全部图书</a>。</div>
+{% endif %}
+{% endblock %}
